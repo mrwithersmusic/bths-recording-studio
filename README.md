@@ -1,17 +1,12 @@
-# BTHS Recording Lab
+# BTHS Recording Lab — Drive library pilot
 
-Standalone browser recording prototype exported from the original Recording Lab site.
+Upload these extracted files to the root of your existing GitHub Pages repository. Commit the changes and wait for Pages to publish.
 
-## Deploy on GitHub Pages
+- Open from the matching private Apps Script launcher to enable the Drive library.
+- Keep the launcher tab open.
+- Choose Play-along, ensemble, piece, Load reference audio.
+- Preview or record with headphones.
+- Local file, solo and metronome modes remain available even without the launcher.
+- No student submissions or private reference files are stored on GitHub. No authentication credentials are in this repository.
 
-1. Create a GitHub repository (or use a dedicated existing one).
-2. Upload the **contents** of this package to the repository root, not the ZIP itself.
-3. Commit the files to the main branch.
-4. In Settings > Pages, choose Deploy from a branch, main, and / (root); click Save.
-5. Open the HTTPS URL shown by GitHub after publishing. Allow microphone access.
-
-The site supports solo recording, metronome count-in, loading a local audio file for play-along, reviewing multiple takes, and downloading WAV audio. Headphones are recommended to avoid recording the accompaniment through the microphone.
-
-No backend, dependencies, student accounts, library connection, or upload endpoint is included. Reference audio is loaded locally from the user's device. Recordings stay in memory until the page closes; download any take you need. Test with non-student audio first. Browser and device timing and sound quality still require testing.
-
-Only application code is intended for public hosting. Never commit student data, recordings, credentials, or private reference tracks.
+Test with your own audio first. The separate Apps Script launcher must be deployed owner-only during this pilot. Do not publish its server code, Drive folder ID, or audio to the public repository.
