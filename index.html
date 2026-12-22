@@ -1,470 +1,247 @@
 
-<!DOCTYPE html>
-<html>
-<head>
-  <base target="_top">
-  <meta name="viewport"
-        content="width=device-width, initial-scale=1">
+function setupDatabase() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
 
-  <style>
-    * {
-      box-sizing: border-box;
+  const tables = {
+    Students: [
+      "StudentID", "LastName", "FirstName",
+      "Email", "Ensemble", "Instrument"
+    ],
+
+    Assignments: [
+      "AssignmentID", "Title", "Piece",
+      "Ensemble", "StartMeasure", "EndMeasure",
+      "DueDate", "RecordingType", "Status"
+    ],
+
+    Submissions: [
+      "SubmissionID", "AssignmentID", "StudentID",
+      "SubmittedAt", "OriginalFileID", "OriginalFileURL",
+      "AnonymousFileID", "RecordingType", "Status"
+    ],
+
+    Recordings: [
+      "RecordingID", "SubmissionID", "FileType",
+      "DriveFileID", "DriveFileURL", "CreatedAt"
+    ],
+
+    Assessments: [
+      "AssessmentID", "SubmissionID", "ReviewerID",
+      "ReviewerType", "RubricVersion",
+      "Score", "Feedback", "SubmittedAt"
+    ],
+
+    PeerAssignments: [
+      "PeerAssignmentID", "AssignmentID",
+      "ReviewerID", "SubmissionID", "Status"
+    ]
+  };
+
+  for (const [name, headers] of Object.entries(tables)) {
+    let sheet = ss.getSheetByName(name);
+
+    if (!sheet) {
+      sheet = ss.insertSheet(name);
     }
 
-    body {
-      font-family: Arial, sans-serif;
-      background: #f0f4fa;
-      margin: 0;
-      color: #202938;
+    // Never erase existing student or submission data.
+    if (sheet.getLastRow() === 0) {
+      sheet.getRange(1, 1, 1, headers.length)
+        .setValues([headers]);
+
+      sheet.setFrozenRows(1);
+      sheet.getRange(1, 1, 1, headers.length)
+        .setFontWeight("bold")
+        .setBackground("#102D61")
+        .setFontColor("#FFFFFF");
+
+      sheet.autoResizeColumns(1, headers.length);
     }
-
-    header {
-      background: #173b80;
-      color: white;
-      padding: 28px 20px;
-      text-align: center;
-    }
-
-    header h1 {
-      margin: 0 0 8px;
-      font-size: 26px;
-    }
-
-    header p {
-      margin: 0;
-      opacity: 0.85;
-    }
-
-    .panel {
-      background: white;
-      max-width: 600px;
-      margin: 35px auto;
-      padding: 30px;
-      border-radius: 12px;
-      box-shadow: 0 4px 20px #00000010;
-    }
-
-    label {
-      display: block;
-      font-weight: bold;
-      margin: 24px 0 8px;
-    }
-
-    select, button {
-      width: 100%;
-      padding: 14px;
-      font-size: 16px;
-      border-radius: 6px;
-    }
-
-    select {
-      border: 1px solid #cbd5e1;
-      background: white;
-    }
-
-    button {
-      margin-top: 24px;
-      background: #173b80;
-      color: white;
-      border: none;
-      cursor: pointer;
-      font-weight: bold;
-    }
-
-    button:disabled {
-      background: #a0aec0;
-      cursor: default;
-    }
-
-    #status {
-      margin-top: 20px;
-      color: #64748b;
-      font-size: 14px;
-    }
-
-    @media (max-width: 650px) {
-      .panel {
-        margin: 20px 12px;
-        padding: 22px;
-      }
-    }
-  </style>
-</head>
-
-<body>
-
-<header>
-  <h1>BTHS PRACTICE STUDIO</h1>
-  <p>Instrumental Music Department</p>
-</header>
-
-<div class="panel">
-
-  <h2>Welcome to Practice Studio</h2>
-
-  <label for="ensemble">
-    1. Select your ensemble
-  </label>
-
-  <select id="ensemble"
-          onchange="updatePieces()"
-          disabled>
-    <option value="">Loading ensembles...</option>
-  </select>
-
-  <label for="piece">
-    2. Select your repertoire
-  </label>
-
-  <select id="piece"
-          onchange="updateButton()"
-          disabled>
-    <option value="">Select an ensemble first</option>
-  </select>
-
-  <button id="openButton"
-          onclick="openPiece()"
-          disabled>
-    Open Practice Studio
-  </button>
-
-  <div id="status">
-    Connecting to reference audio library...
-  </div>
-
-</div>
-
-<div id="playerPanel"
-     style="display:none; margin-top:25px;">
-
-  <h3 id="pieceTitle"></h3>
-
-  <audio id="referencePlayer"
-         controls
-         preload="metadata"
-         style="width:100%;">
-  </audio>
-
-<button onclick="testMicrophone()">
-  Test Microphone
-</button>
-
-<p id="micStatus">
-  Microphone not tested.
-</p>
-
-</div>
-
-<script>
-
-  let library = [];
-
-  const ensembleSelect =
-    document.getElementById("ensemble");
-
-  const pieceSelect =
-    document.getElementById("piece");
-
-  const openButton =
-    document.getElementById("openButton");
-
-  const status =
-    document.getElementById("status");
-
-
-async function testMicrophone() {
-
-  const micStatus =
-    document.getElementById("micStatus");
-
-  const policy =
-    document.permissionsPolicy ||
-    document.featurePolicy;
-
-  const results = [
-    "Secure context: " + window.isSecureContext,
-    "Inside iframe: " + (window.self !== window.top),
-    "Microphone API available: " +
-      Boolean(navigator.mediaDevices?.getUserMedia),
-    "Microphone permitted by page policy: " +
-      (policy
-        ? policy.allowsFeature("microphone")
-        : "Unknown")
-  ];
-
-  try {
-
-    const stream =
-      await navigator.mediaDevices.getUserMedia({
-        audio: true
-      });
-
-    results.push("Microphone connected successfully!");
-
-    stream.getTracks().forEach(track => track.stop());
-
-  } catch (error) {
-
-    results.push(error.name + ": " + error.message);
-
   }
 
-  micStatus.style.whiteSpace = "pre-wrap";
-  micStatus.textContent = results.join("\n");
-
+  SpreadsheetApp.getUi().alert(
+    "BTHS Practice Studio database initialized!"
+  );
 }
 
+const CONFIG = {
+  RECORDINGS_FOLDER_ID: "18e6Sq7VsxlZUqEWTynOARUS-Yyso5Mng",
+  REFERENCE_FOLDER_ID: "1A8n86E7_wqHNri8O5swlId_lsE-RO8e0"
+};
 
-  function loadLibrary() {
-
-    google.script.run
-      .withSuccessHandler(populateEnsembles)
-      .withFailureHandler(showError)
-      .getReferenceLibrary();
-
-  }
-
-  function populateEnsembles(data) {
-
-    library = data;
-
-    ensembleSelect.replaceChildren(
-      new Option("Select your ensemble", "")
-    );
-
-    library.forEach((group, index) => {
-      ensembleSelect.add(
-        new Option(group.ensemble, String(index))
-      );
-    });
-
-    ensembleSelect.disabled = library.length === 0;
-
-    status.textContent =
-      library.length + " ensembles available.";
-
-  }
-
-  function updatePieces() {
-
-    pieceSelect.replaceChildren(
-      new Option("Select your repertoire", "")
-    );
-
-    const index = ensembleSelect.value;
-
-    if (index === "") {
-      pieceSelect.disabled = true;
-      updateButton();
-      return;
-    }
-
-    const group = library[Number(index)];
-
-    group.pieces.forEach(piece => {
-      pieceSelect.add(
-        new Option(piece.title, piece.id)
-      );
-    });
-
-    pieceSelect.disabled =
-      group.pieces.length === 0;
-
-    status.textContent =
-      group.pieces.length + " pieces available in " +
-      group.ensemble + ".";
-
-    updateButton();
-
-  }
-
-  function updateButton() {
-
-    openButton.disabled = !pieceSelect.value;
-
-  }
-
-  
-function openPiece() {
-
-  const group =
-    library[Number(ensembleSelect.value)];
-
-  const piece = group.pieces.find(
-    item => item.id === pieceSelect.value
+function testDriveConnection() {
+  const folder = DriveApp.getFolderById(
+    CONFIG.RECORDINGS_FOLDER_ID
   );
 
-  if (!piece) return;
+  console.log("Folder found: " + folder.getName());
+  console.log("Folder ID: " + folder.getId());
 
-  const player =
-    document.getElementById("referencePlayer");
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const submissions = ss.getSheetByName("Submissions");
 
-  const panel =
-    document.getElementById("playerPanel");
+  if (!submissions) {
+    throw new Error("Submissions sheet not found.");
+  }
 
-  player.pause();
-  panel.style.display = "none";
+  console.log("Submissions database connected.");
+  console.log("Drive connection test successful.");
+}
 
-  ensembleSelect.disabled = true;
-  pieceSelect.disabled = true;
-  openButton.disabled = true;
+function testSubmission() {
+  const folder = DriveApp.getFolderById(
+    CONFIG.RECORDINGS_FOLDER_ID
+  );
 
-  status.textContent =
-    "Loading " + piece.title + "...";
+  const sheet = SpreadsheetApp
+    .getActiveSpreadsheet()
+    .getSheetByName("Submissions");
 
-  google.script.run
-    .withSuccessHandler(function(data) {
+  if (!sheet) {
+    throw new Error("Submissions sheet not found.");
+  }
 
-      const bytes = Uint8Array.from(
-        atob(data.base64),
-        c => c.charCodeAt(0)
-      );
+  // Create a small, harmless test file.
+  const blob = Utilities.newBlob(
+    "BTHS Practice Studio upload test",
+    "text/plain",
+    "TEST_Submission.txt"
+  );
 
-      const blob = new Blob(
-        [bytes],
-        {type: data.mimeType}
-      );
+  const file = folder.createFile(blob);
 
-      if (player.src.startsWith("blob:")) {
-        URL.revokeObjectURL(player.src);
+  const submissionId = "TEST-" +
+    Utilities.getUuid().substring(0, 8).toUpperCase();
+
+  sheet.appendRow([
+    submissionId,
+    "TEST-EXULTIA",
+    "TEST-STUDENT",
+    new Date(),
+    file.getId(),
+    file.getUrl(),
+    "",
+    "TEST",
+    "Verified"
+  ]);
+
+  console.log("Submission ID: " + submissionId);
+  console.log("File saved: " + file.getName());
+  console.log("Drive URL: " + file.getUrl());
+  console.log("Database entry created successfully.");
+}
+
+function doGet() {
+  return HtmlService
+    .createHtmlOutputFromFile("Index")
+    .setTitle("BTHS Practice Studio");
+}
+function testReferenceAudio() {
+  const file = DriveApp.getFileById(
+    CONFIG.EXULTIA_FILE_ID
+  );
+
+  console.log("File found: " + file.getName());
+  console.log("File type: " + file.getMimeType());
+  console.log(
+    "File size: " +
+    (file.getSize() / 1024 / 1024).toFixed(2) +
+    " MB"
+  );
+
+  console.log("Reference audio connected.");
+}
+
+function getReferenceLibrary() {
+  const root = DriveApp.getFolderById(
+    CONFIG.REFERENCE_FOLDER_ID
+  );
+
+  const folders = root.getFolders();
+  const library = [];
+
+  while (folders.hasNext()) {
+    const folder = folders.next();
+    const files = folder.getFiles();
+    const pieces = [];
+
+    while (files.hasNext()) {
+      const file = files.next();
+
+      if (file.getMimeType().startsWith("audio/")) {
+        pieces.push({
+          id: file.getId(),
+          title: file.getName().replace(/\.[^.]+$/, ""),
+          fileName: file.getName(),
+          mimeType: file.getMimeType(),
+          size: file.getSize()
+        });
       }
+    }
 
-      player.src = URL.createObjectURL(blob);
+    pieces.sort((a, b) =>
+      a.title.localeCompare(b.title)
+    );
 
-      document.getElementById("pieceTitle")
-        .textContent = data.title;
+    library.push({
+      id: folder.getId(),
+      ensemble: folder.getName(),
+      pieces: pieces
+    });
+  }
 
-      panel.style.display = "block";
+  library.sort((a, b) =>
+    a.ensemble.localeCompare(b.ensemble)
+  );
 
-      status.textContent = "Ready to practice.";
-
-      ensembleSelect.disabled = false;
-      pieceSelect.disabled = false;
-      updateButton();
-
-    })
-    .withFailureHandler(function(error) {
-
-      status.textContent =
-        "Unable to load audio: " + error.message;
-
-      ensembleSelect.disabled = false;
-      pieceSelect.disabled = false;
-      updateButton();
-
-    })
-    .getReferenceAudio(piece.id);
-
+  return library;
 }
 
+function testReferenceLibrary() {
+  const library = getReferenceLibrary();
 
-  function showError(error) {
+  library.forEach(group => {
+    console.log(
+      group.ensemble + " (" +
+      group.pieces.length + " pieces)"
+    );
 
-    status.textContent =
-      "Unable to load library: " + error.message;
+    group.pieces.forEach(piece => {
+      console.log("    - " + piece.title);
+    });
+  });
 
-  }
-
-  loadLibrary();
-
-</script>
-<div class="panel" id="submissionPanel">
-
-  <h2>Performance Submission</h2>
-
-  <p>Select an audio or video recording of your performance.</p>
-
-  <input
-    type="file"
-    id="performanceFile"
-    accept="audio/*,video/*"
-    onchange="previewPerformance()"
-  >
-
-  <p id="fileDetails"></p>
-
-  <audio
-    id="audioPreview"
-    controls
-    style="display:none; width:100%;">
-  </audio>
-
-  <video
-    id="videoPreview"
-    controls
-    playsinline
-    style="display:none; width:100%; max-height:400px;">
-  </video>
-
-  <br>
-
-  <button id="submitPerformance" disabled>
-    Submit Performance
-  </button>
-
-  <p id="submissionStatus"></p>
-
-</div>
-<script>
-
-let selectedPerformance = null;
-let performancePreviewURL = null;
-
-function previewPerformance() {
-
-  const input = document.getElementById("performanceFile");
-  const audio = document.getElementById("audioPreview");
-  const video = document.getElementById("videoPreview");
-  const details = document.getElementById("fileDetails");
-  const submit = document.getElementById("submitPerformance");
-
-  audio.pause();
-  video.pause();
-
-  audio.removeAttribute("src");
-  video.removeAttribute("src");
-
-  audio.style.display = "none";
-  video.style.display = "none";
-
-  if (performancePreviewURL) {
-    URL.revokeObjectURL(performancePreviewURL);
-    performancePreviewURL = null;
-  }
-
-  selectedPerformance = null;
-  submit.disabled = true;
-  details.textContent = "";
-
-  const file = input.files[0];
-
-  if (!file) return;
-
-  const isAudio = file.type.startsWith("audio/");
-  const isVideo = file.type.startsWith("video/");
-
-  if (!isAudio && !isVideo) {
-    details.textContent = "Please select an audio or video file.";
-    return;
-  }
-
-  selectedPerformance = file;
-  performancePreviewURL = URL.createObjectURL(file);
-
-  details.textContent =
-    file.name + " — " +
-    (file.size / 1024 / 1024).toFixed(2) + " MB";
-
-  if (isAudio) {
-    audio.src = performancePreviewURL;
-    audio.style.display = "block";
-  } else {
-    video.src = performancePreviewURL;
-    video.style.display = "block";
-  }
-
+  console.log("Reference library scan complete.");
 }
 
-</script>
-</body>
-</html>
+function getReferenceAudio(fileId) {
+
+  // Confirm that the requested file belongs
+  // to our approved reference audio library.
+
+  const library = getReferenceLibrary();
+
+  const allowed = library.some(group =>
+    group.pieces.some(piece => piece.id === fileId)
+  );
+
+  if (!allowed) {
+    throw new Error("Audio file is not in the reference library.");
+  }
+
+  const file = DriveApp.getFileById(fileId);
+
+  // Conservative size limit for this pilot.
+  if (file.getSize() > 10 * 1024 * 1024) {
+    throw new Error("Audio exceeds the pilot's 10 MB limit.");
+  }
+
+  const blob = file.getBlob();
+
+  return {
+    title: file.getName().replace(/\.[^.]+$/, ""),
+    mimeType: blob.getContentType(),
+    base64: Utilities.base64Encode(blob.getBytes())
+  };
+
+}
