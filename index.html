@@ -1,0 +1,374 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <meta name="viewport"
+        content="width=device-width, initial-scale=1">
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: Arial, sans-serif;
+      background: #f0f4fa;
+      margin: 0;
+      color: #202938;
+    }
+
+    header {
+      background: #173b80;
+      color: white;
+      padding: 28px 20px;
+      text-align: center;
+    }
+
+    header h1 {
+      margin: 0 0 8px;
+      font-size: 26px;
+    }
+
+    header p {
+      margin: 0;
+      opacity: 0.85;
+    }
+
+    .panel {
+      background: white;
+      max-width: 600px;
+      margin: 35px auto;
+      padding: 30px;
+      border-radius: 12px;
+      box-shadow: 0 4px 20px #00000010;
+    }
+
+    label {
+      display: block;
+      font-weight: bold;
+      margin: 24px 0 8px;
+    }
+
+    select, button {
+      width: 100%;
+      padding: 14px;
+      font-size: 16px;
+      border-radius: 6px;
+    }
+
+    select {
+      border: 1px solid #cbd5e1;
+      background: white;
+    }
+
+    button {
+      margin-top: 24px;
+      background: #173b80;
+      color: white;
+      border: none;
+      cursor: pointer;
+      font-weight: bold;
+    }
+
+    button:disabled {
+      background: #a0aec0;
+      cursor: default;
+    }
+
+    #status {
+      margin-top: 20px;
+      color: #64748b;
+      font-size: 14px;
+    }
+
+    @media (max-width: 650px) {
+      .panel {
+        margin: 20px 12px;
+        padding: 22px;
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+<header>
+  <h1>BTHS PRACTICE STUDIO</h1>
+  <p>Instrumental Music Department</p>
+</header>
+
+<div class="panel">
+
+  <h2>Welcome to Practice Studio</h2>
+
+  <label for="ensemble">
+    1. Select your ensemble
+  </label>
+
+  <select id="ensemble"
+          onchange="updatePieces()"
+          disabled>
+    <option value="">Loading ensembles...</option>
+  </select>
+
+  <label for="piece">
+    2. Select your repertoire
+  </label>
+
+  <select id="piece"
+          onchange="updateButton()"
+          disabled>
+    <option value="">Select an ensemble first</option>
+  </select>
+
+  <button id="openButton"
+          onclick="openPiece()"
+          disabled>
+    Open Practice Studio
+  </button>
+
+  <div id="status">
+    Connecting to reference audio library...
+  </div>
+
+</div>
+
+<div id="playerPanel"
+     style="display:none; margin-top:25px;">
+
+  <h3 id="pieceTitle"></h3>
+
+  <audio id="referencePlayer"
+         controls
+         preload="metadata"
+         style="width:100%;">
+  </audio>
+
+<button onclick="testMicrophone()">
+  Test Microphone
+</button>
+
+<p id="micStatus">
+  Microphone not tested.
+</p>
+
+</div>
+
+<script>
+
+  let library = [];
+
+  const ensembleSelect =
+    document.getElementById("ensemble");
+
+  const pieceSelect =
+    document.getElementById("piece");
+
+  const openButton =
+    document.getElementById("openButton");
+
+  const status =
+    document.getElementById("status");
+
+
+async function testMicrophone() {
+
+  const micStatus =
+    document.getElementById("micStatus");
+
+  const policy =
+    document.permissionsPolicy ||
+    document.featurePolicy;
+
+  const results = [
+    "Secure context: " + window.isSecureContext,
+    "Inside iframe: " + (window.self !== window.top),
+    "Microphone API available: " +
+      Boolean(navigator.mediaDevices?.getUserMedia),
+    "Microphone permitted by page policy: " +
+      (policy
+        ? policy.allowsFeature("microphone")
+        : "Unknown")
+  ];
+
+  try {
+
+    const stream =
+      await navigator.mediaDevices.getUserMedia({
+        audio: true
+      });
+
+    results.push("Microphone connected successfully!");
+
+    stream.getTracks().forEach(track => track.stop());
+
+  } catch (error) {
+
+    results.push(error.name + ": " + error.message);
+
+  }
+
+  micStatus.style.whiteSpace = "pre-wrap";
+  micStatus.textContent = results.join("\n");
+
+}
+
+
+  function loadLibrary() {
+
+    google.script.run
+      .withSuccessHandler(populateEnsembles)
+      .withFailureHandler(showError)
+      .getReferenceLibrary();
+
+  }
+
+  function populateEnsembles(data) {
+
+    library = data;
+
+    ensembleSelect.replaceChildren(
+      new Option("Select your ensemble", "")
+    );
+
+    library.forEach((group, index) => {
+      ensembleSelect.add(
+        new Option(group.ensemble, String(index))
+      );
+    });
+
+    ensembleSelect.disabled = library.length === 0;
+
+    status.textContent =
+      library.length + " ensembles available.";
+
+  }
+
+  function updatePieces() {
+
+    pieceSelect.replaceChildren(
+      new Option("Select your repertoire", "")
+    );
+
+    const index = ensembleSelect.value;
+
+    if (index === "") {
+      pieceSelect.disabled = true;
+      updateButton();
+      return;
+    }
+
+    const group = library[Number(index)];
+
+    group.pieces.forEach(piece => {
+      pieceSelect.add(
+        new Option(piece.title, piece.id)
+      );
+    });
+
+    pieceSelect.disabled =
+      group.pieces.length === 0;
+
+    status.textContent =
+      group.pieces.length + " pieces available in " +
+      group.ensemble + ".";
+
+    updateButton();
+
+  }
+
+  function updateButton() {
+
+    openButton.disabled = !pieceSelect.value;
+
+  }
+
+  
+function openPiece() {
+
+  const group =
+    library[Number(ensembleSelect.value)];
+
+  const piece = group.pieces.find(
+    item => item.id === pieceSelect.value
+  );
+
+  if (!piece) return;
+
+  const player =
+    document.getElementById("referencePlayer");
+
+  const panel =
+    document.getElementById("playerPanel");
+
+  player.pause();
+  panel.style.display = "none";
+
+  ensembleSelect.disabled = true;
+  pieceSelect.disabled = true;
+  openButton.disabled = true;
+
+  status.textContent =
+    "Loading " + piece.title + "...";
+
+  google.script.run
+    .withSuccessHandler(function(data) {
+
+      const bytes = Uint8Array.from(
+        atob(data.base64),
+        c => c.charCodeAt(0)
+      );
+
+      const blob = new Blob(
+        [bytes],
+        {type: data.mimeType}
+      );
+
+      if (player.src.startsWith("blob:")) {
+        URL.revokeObjectURL(player.src);
+      }
+
+      player.src = URL.createObjectURL(blob);
+
+      document.getElementById("pieceTitle")
+        .textContent = data.title;
+
+      panel.style.display = "block";
+
+      status.textContent = "Ready to practice.";
+
+      ensembleSelect.disabled = false;
+      pieceSelect.disabled = false;
+      updateButton();
+
+    })
+    .withFailureHandler(function(error) {
+
+      status.textContent =
+        "Unable to load audio: " + error.message;
+
+      ensembleSelect.disabled = false;
+      pieceSelect.disabled = false;
+      updateButton();
+
+    })
+    .getReferenceAudio(piece.id);
+
+}
+
+
+  function showError(error) {
+
+    status.textContent =
+      "Unable to load library: " + error.message;
+
+  }
+
+  loadLibrary();
+
+</script>
+
+</body>
+</html>
+  
