@@ -1,0 +1,8 @@
+{
+  "markers": [
+    {"label": "Introduction", "timeSeconds": 0},
+    {"label": "Rehearsal A", "timeSeconds": 12.5},
+    {"label": "Rehearsal B", "timeSeconds": 30},
+    {"label": "Rehearsal C", "timeSeconds": 48}
+  ]
+}
