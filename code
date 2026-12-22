@@ -236,7 +236,7 @@ function getReferenceAudio(fileId) {
     throw new Error("Audio exceeds the pilot's 10 MB limit.");
   }
 
-  const blob = file.getBlob();
+  const blob = file.getBlob();  
 
   return {
     title: file.getName().replace(/\.[^.]+$/, ""),
