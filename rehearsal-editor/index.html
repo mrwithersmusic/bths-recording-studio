@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#102d61"><title>BTHS Rehearsal Map Editor</title><link rel="stylesheet" href="editor.css?v=1"></head>
+<body><header><div class="brand"><div class="brandmark">BTHS</div><div><strong>Brooklyn Technical High School</strong><small>Band Program · Rehearsal Map Editor</small></div></div><span class="version">Director workflow · v1.0</span></header>
+<main>
+<section class="intro"><div><h1>Rehearsal Map Editor</h1><p>Map a reference recording once, then use its rehearsal markers in the Practice Studio.</p></div><div class="actions"><label class="btn secondary filebutton">Import map<input id="importMap" type="file" accept=".json,application/json"></label><button id="exportMap" class="primary" disabled>Download map JSON</button></div></section>
+<div class="workspace">
+<div class="left">
+<section class="panel source"><div class="heading"><h2>Reference recording</h2><span id="connection" class="tag">Local file</span></div>
+<div class="loadline"><label class="btn secondary filebutton">Choose audio<input id="audioFile" type="file" accept="audio/*"></label><div><strong id="fileName">No audio loaded</strong><small id="fileInfo">Load the reference track you want to map.</small></div></div>
+<div class="drive" id="drivePanel" hidden><div class="drivefields"><label>Ensemble<select id="ensemble"></select></label><label>Piece<select id="piece"></select></label><button id="loadDrive" class="secondary" disabled>Load from Drive</button></div></div><p class="muted" id="sourceStatus" role="status">Choose an MP3 or WAV, or open through the private Drive launcher.</p>
+<div class="metadata"><label>Piece title<input id="title" placeholder="e.g. Exultia"></label><label>Ensemble (optional)<input id="ensembleName" placeholder="e.g. Symphonic Band"></label></div>
+</section>
+<section class="panel player"><div class="heading"><h2>Playback & timeline</h2><span id="duration" class="tag">00:00.000</span></div>
+<div class="clockrow"><div><div id="clock" class="clock">00:00.000</div><small class="muted">Original recording time</small></div><div class="actions"><button id="back" class="secondary" disabled>− 1s</button><button id="play" class="primary" disabled>Play</button><button id="forward" class="secondary" disabled>+ 1s</button></div></div>
+<div class="wavewrap"><canvas id="wave" width="1000" height="180" aria-label="Audio waveform; click to seek"></canvas><div id="markerRail" class="marker-rail"></div></div>
+<input id="seek" class="seek" type="range" min="0" max="1" step=".001" value="0" aria-label="Playback position" disabled>
+<div class="timelineLabels"><span id="viewStart">00:00</span><span id="viewEnd">00:00</span></div>
+<div class="playercontrols"><label>Playback speed<select id="rate"><option value=".5">50%</option><option value=".75">75%</option><option value=".85">85%</option><option value="1" selected>100%</option><option value="1.05">105%</option><option value="1.15">115%</option></select></label><label>Timeline zoom<select id="zoom"><option value="all">Full recording</option><option value="60">60 seconds</option><option value="20">20 seconds</option><option value="8">8 seconds</option></select></label><label>Volume<input id="volume" type="range" min="0" max="100" value="80"></label></div>
+<audio id="audio" preload="metadata"></audio>
+<div class="marker-tools"><button class="primary" id="addRehearsal" disabled>+ Rehearsal marker <kbd>R</kbd></button><button class="secondary" id="addMeasure" disabled>+ Measure anchor <kbd>M</kbd></button><button class="secondary" id="addTempo" disabled>+ Tempo <kbd>T</kbd></button><button class="secondary" id="addMeter" disabled>+ Meter <kbd>G</kbd></button><button class="secondary" id="addNote" disabled>+ Note <kbd>N</kbd></button><button class="secondary" id="addPassage" disabled>+ Passage <kbd>P</kbd></button></div>
+<p id="playerStatus" class="muted" role="status">Space: play/pause · Left/right: 0.25 s · Shift + left/right: 2 s</p>
+</section>
+<section class="panel markers"><div class="heading"><h2>Rehearsal map</h2><div class="actions"><button id="undo" class="secondary" disabled>Undo</button><button id="redo" class="secondary" disabled>Redo</button><span id="markerCount" class="tag">0 markers</span></div></div><div class="filterrow"><label>Filter<select id="filter"><option value="all">All markers</option><option value="rehearsal">Rehearsal letters</option><option value="measure">Measure anchors</option><option value="tempo">Tempo changes</option><option value="meter">Meter changes</option><option value="note">Notes</option><option value="passage">Passages</option></select></label><label>Search<input id="search" placeholder="Find a marker"></label></div>
+<div class="tableScroll"><table><thead><tr><th>Timestamp</th><th>Type</th><th>Label</th><th>Measure</th><th></th></tr></thead><tbody id="rows"></tbody></table><div id="empty" class="empty">Load a track, then add a marker at the current playback position.</div></div></section>
+</div>
+<aside>
+<section class="panel inspector"><div class="heading"><h2>Marker details</h2><span id="editTag" class="tag">Select marker</span></div>
+<form id="markerForm"><label>Marker type<select id="kind"><option value="rehearsal">Rehearsal letter / number</option><option value="measure">Measure anchor</option><option value="tempo">Tempo change</option><option value="meter">Meter change</option><option value="note">Director note</option><option value="passage">Named passage</option></select></label><label>Label<input id="label" maxlength="100" placeholder="e.g. A or m. 32"></label>
+<div class="twocol"><label>Time (seconds)<input id="time" type="number" step=".001" min="0"></label><label>Measure<input id="measure" type="number" min="1" step="1" placeholder="Optional"></label></div>
+<button type="button" id="usePlayhead" class="secondary" disabled>Use current playhead</button>
+<div id="tempoFields" hidden><label>Tempo (BPM)<input id="bpm" type="number" min="20" max="400" step=".1" value="120"></label></div>
+<div id="meterFields" class="twocol" hidden><label>Numerator<input id="numerator" type="number" min="1" max="32" value="4"></label><label>Denominator<select id="denominator"><option>2</option><option selected>4</option><option>8</option><option>16</option></select></label></div>
+<div id="passageFields" hidden><label>End (seconds)<input id="endTime" type="number" step=".001" min="0"></label><button type="button" id="useEnd" class="secondary">Use playhead as end</button></div>
+<label>Notes<textarea id="notes" rows="3" placeholder="Optional rehearsal notes"></textarea></label><label id="estimateRow" class="check" hidden><input type="checkbox" id="estimated"> Estimated position</label>
+<div class="actions"><button id="save" class="primary" type="submit" disabled>Save marker</button><button id="delete" class="danger" type="button" disabled>Delete</button></div></form><p id="editStatus" role="status" class="muted">Select a marker or use a timeline shortcut.</p></section>
+<section class="panel interpolation"><h2>Estimate measures</h2><p class="muted">Generate intermediate measure timestamps between two confirmed measure anchors. Review the estimates against the audio.</p><label>From anchor<select id="anchorStart"></select></label><label>To anchor<select id="anchorEnd"></select></label><button id="interpolate" class="secondary" disabled>Generate estimated measures</button><p id="interpStatus" class="muted" role="status"></p></section>
+<section class="panel draft"><div class="heading"><h2>Map storage</h2><span id="draftStatus" class="tag">Local</span></div><p>Drafts are saved in this browser. Download JSON to keep the map permanently and place it beside the matching audio file in Drive.</p><button id="download" class="primary" disabled>Download map JSON</button><p class="muted">No audio or student data is uploaded by this editor.</p></section>
+</aside>
+</div><footer>BTHS Music · Rehearsal Map Editor v1.0</footer>
+</main><script type="module" src="editor.js?v=1"></script></body></html>
